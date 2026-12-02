@@ -1,0 +1,46 @@
+README.md
+  h_f49e8c20353740 122-190,205,295
+bin/t3-failover.ts
+  h_f49e8c20353740 118-119,127,132-135,167
+bun.lock
+  h_f49e8c20353740 7-9,63-64
+package.json
+  h_f49e8c20353740 15,26-28
+src/policy.ts
+  h_f49e8c20353740 2,8-15,28,64,91-113
+src/windows/codex-activation.ts
+  h_f49e8c20353740 1-162
+src/windows/provider.ts
+  h_f49e8c20353740 1-41
+src/windows/scheduler.ts
+  h_f49e8c20353740 1-204
+src/windows/schema.ts
+  h_f49e8c20353740 1-27
+src/windows/service.ts
+  h_f49e8c20353740 1-74
+src/windows/store.ts
+  h_f49e8c20353740 1-167
+src/windows/t3-provider.ts
+  h_f49e8c20353740 1-100
+src/windows/webhook.ts
+  h_f49e8c20353740 1-26
+test/windows/fake-codex.ts
+  h_f49e8c20353740 1-58
+test/windows/reset-activation.test.ts
+  h_f49e8c20353740 1-175
+test/windows/scheduler.test.ts
+  h_f49e8c20353740 1-264
+test/windows/t3-provider.test.ts
+  h_f49e8c20353740 1-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d20330d7e6de6dc84a5385f2777b949f289def8",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
