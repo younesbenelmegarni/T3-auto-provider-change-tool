@@ -1,0 +1,18 @@
+src/windows/codex-activation.ts
+  h_f49e8c20353740 3,165
+src/windows/scheduler.ts
+  h_f49e8c20353740 5,138
+test/windows/reset-activation.test.ts
+  h_f49e8c20353740 191-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0915c4d95d8117b318a7b01feea33e688f0fa51",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
