@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { ProviderFailure, WINDOW_MINUTES, WINDOW_MS, WINDOW_SAMPLE_INTERVAL_MS, showsFullWindow, type ResetActivationResult } from './provider';
+import { ProviderFailure, WINDOW_MINUTES, WINDOW_SAMPLE_INTERVAL_MS, showsFullWindow, type ResetActivationResult } from './provider';
 import { codexAccountKey, WEEKLY_WINDOW_MINUTES } from './t3-provider';
 
 type JsonObject = Record<string, unknown>;
@@ -162,7 +162,7 @@ export async function activateCodexReset(
         return 'countdown-already-active';
       }
     }
-    if (checkedAt < resetAt || checkedAt - resetAt >= WINDOW_MS) return 'quota-blocked';
+    if (checkedAt < resetAt) return 'quota-blocked';
     if (!claim()) return 'already-attempted';
 
     const { turn } = await request('turn/start', {

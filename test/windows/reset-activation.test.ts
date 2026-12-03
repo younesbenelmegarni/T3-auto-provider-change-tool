@@ -188,3 +188,18 @@ test('never resends across a restart after losing the App Server response', asyn
   expect(outcomeLog.some(entry => entry.endsWith(':countdown-verified'))).toBe(true);
   await resumed.stop();
 });
+
+test('activates a previously observed reset even after sleeping longer than five hours', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  await initial.check();
+  expect(sent()).toEqual([]);
+
+  clock = resetAt + WINDOW_MS + 60 * 60_000;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toEqual([[{ type: 'text', text: 'Hello', text_elements: [] }]]);
+  await initial.stop();
+});

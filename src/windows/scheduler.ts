@@ -2,7 +2,7 @@ import { ProviderFailure, WINDOW_MS, WINDOW_SAMPLE_INTERVAL_MS, type ActiveWindo
 import type { StateStore } from "./store";
 
 const CHECK_INTERVAL_MS = 60_000;
-const MAX_BACKOFF_MS = 60 * 60_000;
+const MAX_BACKOFF_MS = 10 * 60_000;
 
 export type SchedulerLog = (provider: string, outcome: string) => void;
 
@@ -135,7 +135,7 @@ export class Scheduler {
     const { id } = provider;
     const { accountKey, checkedAt } = candidate;
     const resetAt = this.store.lastObservedReset(accountKey);
-    if (resetAt === undefined || resetAt > checkedAt || checkedAt - resetAt >= WINDOW_MS || !provider.activateAfterReset) {
+    if (resetAt === undefined || resetAt > checkedAt || !provider.activateAfterReset) {
       this.recordOutcome(id, "inactive-state-unavailable");
       return;
     }
