@@ -134,9 +134,12 @@ Activation is best effort. Another client can start the window between the
 final quota read and the send. SQLite saves the previously observed reset
 and claims one attempt per account and reset before submitting the turn.
 Aliases for the same Codex account and workspace share that claim. A
-disconnect or error after claiming does not cause a resend. The monitor
-logs `countdown-verified` when a later check observes the new countdown.
-A fixed future reset timestamp blocks a send, even at zero usage.
+disconnect or error after claiming does not cause an immediate resend: the
+monitor reconciles any started countdown (even at zero usage) and logs
+`countdown-verified`, and only retries an unconfirmed claim after a 10-minute
+grace period if no countdown ever started (or after a full five-hour window
+elapses without verification). A fixed future reset timestamp blocks a send,
+even at zero usage.
 
 Install Bun, run `bun install --frozen-lockfile`, and create a private token
 file. Use an absolute path for the token file in the config.
@@ -186,8 +189,30 @@ curl --request POST \
   http://127.0.0.1:3030/webhook/codex
 ```
 
-Check `codex-window` events in `service.log` for results. The webhook only
+Check `codex-window` and `antigravity-window` events in `service.log` for results. The webhook only
 binds to loopback. Use a TLS reverse proxy for remote delivery.
+
+## Antigravity five-hour window activation
+
+To also monitor and activate five-hour windows (`gemini-5h` and `3p-5h`) on
+enabled T3 Antigravity accounts, add `antigravityWindows` to `config.json`:
+
+```json
+{
+  "antigravityWindows": {
+    "activateOnReset": true,
+    "windows": ["gemini", "3p"]
+  }
+}
+```
+
+Omit `providerIds` (or set it to `[]`) to auto-discover all enabled Antigravity
+accounts in T3, or supply an explicit list of instance IDs. Each account runs
+in its isolated T3 `usage-home` with a clean environment, checks live quota via
+`antigravity usage --json` before claiming, and activates inactive windows using
+the lightest available model for that family (`gemini` or `3p`) at low effort.
+If `codexWindows` is not configured, you can optionally supply `webhookPort`
+and `webhookTokenFile` inside `antigravityWindows`.
 
 ## Service and logs
 

@@ -141,10 +141,11 @@ export async function activateCodexReset(
     if (typeof threadId !== 'string') throw new ProviderFailure('unavailable');
 
     async function readQuota() {
+      const startedAt = now();
       const usage = await request('account/rateLimits/read', { excludeResetCreditDetails: true });
       if (codexAccountKey(account?.email, usage.accountId) !== accountKey) throw new ProviderFailure('authentication');
       const checkedAt = now();
-      return { checkedAt, quota: checkQuota(usage, checkedAt) };
+      return { startedAt, checkedAt, quota: checkQuota(usage, checkedAt) };
     }
 
     const first = await readQuota();
@@ -156,9 +157,12 @@ export async function activateCodexReset(
       if (next.quota.kind === 'quota-blocked') return 'quota-blocked';
       checkedAt = next.checkedAt;
       const elapsed = checkedAt - first.checkedAt;
-      if (next.quota.kind !== 'full-window' || next.quota.resetsAt <= first.quota.resetsAt ||
+      const delta = next.quota.kind === 'full-window' ? next.quota.resetsAt - first.quota.resetsAt : 0;
+      const minDelta = Math.max(2000, next.startedAt - first.checkedAt - 2000);
+      const maxDelta = next.checkedAt - first.startedAt + 2000;
+      if (next.quota.kind !== 'full-window' || delta <= 0 ||
           elapsed < WINDOW_SAMPLE_INTERVAL_MS ||
-          Math.abs(next.quota.resetsAt - first.quota.resetsAt - elapsed) > 2000) {
+          delta < minDelta || delta > maxDelta) {
         return 'countdown-already-active';
       }
     }

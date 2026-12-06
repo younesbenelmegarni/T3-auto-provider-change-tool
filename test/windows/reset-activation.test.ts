@@ -203,3 +203,166 @@ test('activates a previously observed reset even after sleeping longer than five
   expect(sent()).toEqual([[{ type: 'text', text: 'Hello', text_elements: [] }]]);
   await initial.stop();
 });
+
+test('reconciles an unconfirmed zero-usage activation and activates the next cycle after reset', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  await initial.check();
+
+  clock = resetAt + 1000;
+  const firstClaimAt = clock;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('connection-lost');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+  expect(outcomeLog.some(entry => entry.endsWith(':submission-unconfirmed'))).toBe(true);
+
+  // OpenAI started a fixed 5-hour countdown while usage stayed at 0%.
+  clock = firstClaimAt + 15 * 60_000;
+  const activeResetsAt = firstClaimAt + WINDOW_MS;
+  snapshot.resetsAt = activeResetsAt;
+  await initial.check();
+  clock += 60_000;
+  await initial.check();
+  expect(outcomeLog.some(entry => entry.endsWith(':countdown-verified'))).toBe(true);
+  expect(sent()).toHaveLength(1);
+
+  // Five hours later the countdown resets; the next cycle must activate instead of sticking in awaiting-countdown.
+  clock = activeResetsAt + 60_000;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(2);
+  await initial.stop();
+});
+
+test('retries an unconfirmed activation after the grace period when no countdown started', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  await initial.check();
+
+  clock = resetAt + 1000;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('connection-lost');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+
+  // Within the grace period, never resend even if the window still looks rolling.
+  clock += 60_000;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+
+  // After the grace period with a still-rolling window, recover and activate once.
+  clock += 15 * 60_000;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(2);
+  await initial.stop();
+});
+
+test('activates the next cycle if the host sleeps past five hours before verifying a submitted activation', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  await initial.check();
+
+  clock = resetAt + 1000;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+  expect(outcomeLog.some(entry => entry.endsWith(':countdown-verified'))).toBe(false);
+
+  // Sleep longer than 5 hours before any follow-up verification check runs.
+  clock += WINDOW_MS + 10 * 60_000;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(2);
+  await initial.stop();
+});
+
+test('keeps zero-usage countdowns active across 1s reset jitter and probes skewed rolling windows', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  await initial.check();
+
+  // Skewed rolling window (+8s clock/refresh offset) should still probe and activate.
+  clock = resetAt + 1000;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = clock + WINDOW_MS + 8000;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+
+  // Subsequent fixed countdown jitters by ±1s on 60s polls; must verify and stay active without flapping.
+  const baseReset = clock + WINDOW_MS;
+  clock += 60_000;
+  snapshot.resetsAt = baseReset;
+  await initial.check();
+  clock += 60_000;
+  snapshot.resetsAt = baseReset + 1000;
+  await initial.check();
+  expect(outcomeLog.filter(entry => entry.endsWith(':countdown-verified'))).toHaveLength(1);
+  const outcomesBefore = outcomeLog.length;
+  clock += 60_000;
+  snapshot.resetsAt = baseReset;
+  await initial.check();
+  clock += 60_000;
+  snapshot.resetsAt = baseReset + 1000;
+  await initial.check();
+  expect(outcomeLog.slice(outcomesBefore).some(entry => entry.endsWith(':inactive-state-unavailable'))).toBe(false);
+  await initial.stop();
+});
+
+test('accounts for RPC latency variance during the two-read rolling window preflight', async () => {
+  clock = resetAt + 1000;
+  mode('rolling');
+  for (const timestamps of [
+    // Slow first read (2.5s RTT) followed by fast second read (0.1s RTT).
+    [clock, clock + 2500, clock + 5500, clock + 5600],
+    // Fast first read (0.1s RTT) followed by slow second read (2.5s RTT).
+    [clock, clock + 100, clock + 3100, clock + 5600],
+  ]) {
+    let i = 0;
+    const claim = mock(() => true);
+    const result = await activateCodexReset(
+      { binary, home: directory },
+      directory,
+      accountKey,
+      resetAt,
+      claim,
+      () => timestamps[Math.min(i++, timestamps.length - 1)]!,
+      async () => {},
+    );
+    expect(result).toBe('submitted');
+    expect(claim).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('tracks a confirmed non-full-window zero-usage countdown started elsewhere', async () => {
+  const { snapshot, scheduler } = harness();
+  const initial = scheduler();
+  // Account starts with an already-running 0%-usage countdown (2 hours elapsed, 3 hours remaining).
+  clock = resetAt + 2 * 3_600_000;
+  const externalReset = clock + 3 * 3_600_000;
+  snapshot.usedPercent = 0;
+  snapshot.resetsAt = externalReset;
+  await initial.check();
+  clock += 60_000;
+  await initial.check();
+  expect(outcomeLog.at(-1)).toEndWith(':active');
+
+  // When that externally started window resets, the monitor knows about it and activates.
+  clock = externalReset + 60_000;
+  snapshot.resetsAt = clock + WINDOW_MS;
+  mode('rolling');
+  await initial.check();
+  expect(sent()).toHaveLength(1);
+  await initial.stop();
+});

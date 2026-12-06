@@ -246,3 +246,42 @@ test('a refused native WebSocket upgrade fails without exposing the connection t
     assert.ok(!client.connected);
   } finally { await client.close(); await server.close(); }
 });
+
+test('null or unavailable provider usage limits do not block compatibility', async () => {
+  for (const usageLimits of [null, { unavailable: 'rate_limited' }] as unknown[]) {
+    const server = await fakeT3({
+      writable: false,
+      change: ({ config }) => {
+        Reflect.set(config.providers[0], 'usageLimits', usageLimits);
+      },
+    });
+    const client = server.client();
+    try {
+      await client.connect();
+      assert.equal(client.connected, true);
+      assert.equal(client.compatibility?.ready, true);
+    } finally { await client.close(); await server.close(); }
+  }
+});
+
+test('HTTP 401 from T3 disconnects the client so the next poll reauthenticates', async () => {
+  let rejectShell = false;
+  const server = await fakeT3({ writable: false });
+  const client = server.client();
+  try {
+    await client.connect();
+    assert.equal(client.connected, true);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+      if (rejectShell) return new Response(null, { status: 401 });
+      return originalFetch(...args);
+    }) as typeof fetch;
+    try {
+      rejectShell = true;
+      await assert.rejects(client.getShell(), /401/);
+      assert.equal(client.connected, false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  } finally { await client.close(); await server.close(); }
+});

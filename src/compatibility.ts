@@ -54,8 +54,10 @@ export function validateProviders(config: unknown): ProviderCatalog {
       }
     }
     const limits = provider.usageLimits;
-    if (limits === undefined) continue; // Unavailable usage is an eligibility condition, not a protocol break.
-    requireShape(record(limits) && typeof limits.checkedAt === 'string' && Number.isFinite(Date.parse(limits.checkedAt)) && Array.isArray(limits.windows),
+    if (limits === undefined || limits === null) continue; // Unavailable usage is an eligibility condition, not a protocol break.
+    requireShape(record(limits), 'usage snapshot', 'missing quota timestamp or windows');
+    if (limits.unavailable) continue;
+    requireShape(typeof limits.checkedAt === 'string' && Number.isFinite(Date.parse(limits.checkedAt)) && Array.isArray(limits.windows),
       'usage snapshot', 'missing quota timestamp or windows');
     for (const window of limits.windows) requireShape(record(window) && typeof window.usedPercent === 'number' && Number.isFinite(window.usedPercent) &&
       window.usedPercent >= 0 && window.usedPercent <= 100, 'usage snapshot', 'unrecognized quota percentage');

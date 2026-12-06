@@ -1,10 +1,12 @@
 import { Database } from "bun:sqlite";
-import { and, between, eq, lt, lte, sql } from "drizzle-orm";
+import { and, between, eq, lt, lte, or } from "drizzle-orm";
 import { drizzle, type SQLiteBunDatabase } from "drizzle-orm/bun-sqlite";
 import { WINDOW_MS } from "./provider";
 import { attempts, checks, observedResets, resetAttempts } from "./schema";
 
-const RESET_TIMESTAMP_TOLERANCE_MS = 60_000;
+const RESET_TIMESTAMP_TOLERANCE_MS = 120_000;
+export const UNCONFIRMED_CLAIM_RETRY_MS = 10 * 60_000;
+const SUBMITTED_CLAIM_EXPIRY_MS = WINDOW_MS + RESET_TIMESTAMP_TOLERANCE_MS;
 
 type CheckState = Omit<typeof checks.$inferSelect, "provider">;
 
@@ -88,21 +90,45 @@ export class StateStore {
       .from(observedResets).where(eq(observedResets.account, account)).get()?.resetsAt;
   }
 
-  hasResetAttempt(account: string, resetAt: number): boolean {
-    return this.db.select({ resetAt: resetAttempts.resetAt }).from(resetAttempts)
-      .where(and(eq(resetAttempts.account, account), eq(resetAttempts.resetAt, resetAt))).get() !== undefined;
+  hasResetAttempt(account: string, resetAt: number, now?: number): boolean {
+    const attempt = this.db.select({
+      claimedAt: resetAttempts.claimedAt,
+      submitted: resetAttempts.submitted,
+      verified: resetAttempts.verified,
+    }).from(resetAttempts)
+      .where(and(eq(resetAttempts.account, account), eq(resetAttempts.resetAt, resetAt)))
+      .get();
+    if (!attempt) return false;
+    if (now === undefined) return true;
+    return isResetAttemptActive(attempt, now);
   }
 
-  claimReset(account: string, resetAt: number, claimedAt: number): boolean {
-    return this.db.insert(resetAttempts).select(
-      this.db.select({
-        account: observedResets.account,
-        resetAt: observedResets.resetsAt,
-        claimedAt: sql<number>`${claimedAt}`.as("claimedAt"),
-        submitted: sql<boolean>`0`.as("submitted"),
-        verified: sql<boolean>`0`.as("verified"),
-      }).from(observedResets).where(and(eq(observedResets.account, account), eq(observedResets.resetsAt, resetAt))),
-    ).onConflictDoNothing().run().changes === 1;
+  claimReset(account: string, resetAt: number, claimedAt: number, checkedAt = claimedAt, allowInitial = false): boolean {
+    return this.db.transaction(tx => {
+      if (allowInitial && resetAt === 0) {
+        tx.insert(observedResets).values({ account, resetsAt: 0 }).onConflictDoNothing().run();
+      }
+      const observed = tx.select({ resetsAt: observedResets.resetsAt })
+        .from(observedResets)
+        .where(and(eq(observedResets.account, account), eq(observedResets.resetsAt, resetAt)))
+        .get();
+      if (!observed) return false;
+      const inserted = tx.insert(resetAttempts).values({
+        account, resetAt, claimedAt, submitted: false, verified: false,
+      }).onConflictDoNothing().run().changes === 1;
+      if (inserted) return true;
+      return tx.update(resetAttempts).set({
+        claimedAt, submitted: false, verified: false,
+      }).where(and(
+        eq(resetAttempts.account, account),
+        eq(resetAttempts.resetAt, resetAt),
+        eq(resetAttempts.verified, false),
+        or(
+          and(eq(resetAttempts.submitted, false), lte(resetAttempts.claimedAt, checkedAt - UNCONFIRMED_CLAIM_RETRY_MS)),
+          and(eq(resetAttempts.submitted, true), lte(resetAttempts.claimedAt, checkedAt - SUBMITTED_CLAIM_EXPIRY_MS)),
+        ),
+      )).run().changes === 1;
+    });
   }
 
   markResetSubmitted(account: string, resetAt: number): void {
@@ -110,8 +136,13 @@ export class StateStore {
       .where(and(eq(resetAttempts.account, account), eq(resetAttempts.resetAt, resetAt))).run();
   }
 
-  observeActiveReset(account: string, resetsAt: number, checkedAt: number, usageObserved: boolean):
-    "verified" | "active" | "unconfirmed" {
+  observeActiveReset(
+    account: string,
+    resetsAt: number,
+    checkedAt: number,
+    usageObserved: boolean,
+    confirmedFixed = false,
+  ): "verified" | "active" | "unconfirmed" {
     return this.db.transaction(tx => {
       const startedAt = resetsAt - WINDOW_MS;
       const matchingAttempt = tx.select({
@@ -119,21 +150,21 @@ export class StateStore {
       }).from(resetAttempts).where(and(
         eq(resetAttempts.account, account),
         lte(resetAttempts.claimedAt, checkedAt),
-        usageObserved ? undefined : eq(resetAttempts.submitted, true),
         lt(resetAttempts.resetAt, resetsAt),
         between(resetAttempts.claimedAt, startedAt - RESET_TIMESTAMP_TOLERANCE_MS, startedAt + RESET_TIMESTAMP_TOLERANCE_MS),
       )).limit(1).get();
 
-      if (usageObserved || matchingAttempt) {
+      const active = usageObserved || Boolean(matchingAttempt) || confirmedFixed;
+      if (active) {
         tx.insert(observedResets).values({ account, resetsAt }).onConflictDoUpdate({
           target: observedResets.account,
           set: { resetsAt },
           setWhere: lt(observedResets.resetsAt, resetsAt),
         }).run();
       }
-      if (!matchingAttempt) return usageObserved ? "active" : "unconfirmed";
+      if (!matchingAttempt) return active ? "active" : "unconfirmed";
       if (matchingAttempt.verified) return "active";
-      tx.update(resetAttempts).set({ verified: true }).where(and(
+      tx.update(resetAttempts).set({ submitted: true, verified: true }).where(and(
         eq(resetAttempts.account, account), eq(resetAttempts.resetAt, matchingAttempt.resetAt),
       )).run();
       return "verified";
@@ -147,6 +178,15 @@ export class StateStore {
       this.lock?.close();
     }
   }
+}
+
+function isResetAttemptActive(
+  attempt: { claimedAt: number; submitted: boolean; verified: boolean },
+  now: number,
+): boolean {
+  if (attempt.verified) return true;
+  const ttl = attempt.submitted ? SUBMITTED_CLAIM_EXPIRY_MS : UNCONFIRMED_CLAIM_RETRY_MS;
+  return now < attempt.claimedAt + ttl;
 }
 
 function upsertCheck(db: Pick<SQLiteBunDatabase, "insert">, provider: string, check: CheckState): void {

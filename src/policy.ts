@@ -13,6 +13,15 @@ export type WindowConfig = {
   codexBinary?: string;
 };
 
+export type AntigravityWindowConfig = {
+  providerIds?: string[];
+  windows?: ('gemini' | '3p')[];
+  activateOnReset?: boolean;
+  antigravityBinary?: string;
+  webhookPort?: number;
+  webhookTokenFile?: string;
+};
+
 export type Config = {
   accountOrder: string[];
   antigravityAccountOrder: string[];
@@ -26,6 +35,7 @@ export type Config = {
   unknownResetCooldownSeconds: number;
   writerReleaseWaitSeconds: number;
   codexWindows: WindowConfig | null;
+  antigravityWindows: AntigravityWindowConfig | null;
   t3Home?: string;
   t3Command?: string;
   pythonCommand?: string;
@@ -62,6 +72,7 @@ export const DEFAULTS: Config = {
   unknownResetCooldownSeconds: 300,
   writerReleaseWaitSeconds: 300,
   codexWindows: null,
+  antigravityWindows: null,
 };
 
 export function newState(now = Date.now()): State {
@@ -109,6 +120,40 @@ export function validateConfig(input: Record<string, unknown>): Config {
     }
     if (codexBinary !== undefined && (typeof codexBinary !== 'string' || !isAbsolute(codexBinary))) {
       throw new Error('codexWindows.codexBinary must be an absolute path.');
+    }
+  }
+  const agyWindows = config.antigravityWindows;
+  if (agyWindows !== null) {
+    if (!agyWindows || typeof agyWindows !== 'object' || Array.isArray(agyWindows) ||
+        Object.keys(agyWindows).some(key => !['providerIds', 'windows', 'activateOnReset', 'antigravityBinary', 'webhookPort', 'webhookTokenFile'].includes(key))) {
+      throw new Error('antigravityWindows contains unsupported fields.');
+    }
+    const { providerIds, windows: families, activateOnReset, antigravityBinary, webhookPort, webhookTokenFile } = agyWindows as Record<string, unknown>;
+    if (providerIds !== undefined && (
+      !Array.isArray(providerIds) ||
+      providerIds.some(id => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) ||
+      new Set(providerIds).size !== providerIds.length
+    )) {
+      throw new Error('antigravityWindows.providerIds must contain unique T3 instance IDs.');
+    }
+    if (families !== undefined && (
+      !Array.isArray(families) || families.length === 0 ||
+      families.some(f => f !== 'gemini' && f !== '3p') ||
+      new Set(families).size !== families.length
+    )) {
+      throw new Error('antigravityWindows.windows must contain unique entries from ["gemini", "3p"].');
+    }
+    if (activateOnReset !== undefined && typeof activateOnReset !== 'boolean') {
+      throw new Error('antigravityWindows.activateOnReset must be a boolean.');
+    }
+    if (antigravityBinary !== undefined && (typeof antigravityBinary !== 'string' || !isAbsolute(antigravityBinary))) {
+      throw new Error('antigravityWindows.antigravityBinary must be an absolute path.');
+    }
+    if ((webhookPort !== undefined || webhookTokenFile !== undefined) && (
+      typeof webhookPort !== 'number' || !Number.isInteger(webhookPort) || webhookPort < 1 || webhookPort > 65535 ||
+      typeof webhookTokenFile !== 'string' || !isAbsolute(webhookTokenFile)
+    )) {
+      throw new Error('antigravityWindows webhook requires both a valid webhookPort and an absolute webhookTokenFile path.');
     }
   }
   for (const key of ['t3Home', 't3Command', 'pythonCommand'] as const) {
@@ -219,7 +264,7 @@ export function accountReason(provider: ProviderSnapshot, selection: Pick<ModelS
   if (!limits?.windows?.length || limits.unavailable) return 'usage unknown';
   const windows = provider.driver === 'antigravity' ? antigravityWindows(limits.windows, selection.model) : limits.windows;
   if (!windows.length) return 'usage unknown for this model';
-  const checkedAt = Date.parse(limits.checkedAt);
+  const checkedAt = Date.parse(limits.checkedAt ?? '');
   if (!Number.isFinite(checkedAt) || now - checkedAt > config.usageMaxAgeSeconds * 1000) return 'usage stale';
   if (windows.some(w => !Number.isFinite(w.usedPercent) || w.usedPercent < 0 || w.usedPercent >= 100)) return 'quota exhausted';
   const cooldown = state.cooldowns[provider.instanceId];

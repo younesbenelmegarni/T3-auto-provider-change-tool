@@ -130,6 +130,11 @@ export class T3Client {
       method, redirect: 'error', signal: AbortSignal.timeout(20_000),
       headers: { authorization: `Bearer ${this.auth.token}`, 'x-t3-orchestration-protocol': ORCHESTRATION_PROTOCOL },
     });
+    if ([401, 403].includes(response.status)) {
+      const error = new Error(`T3 HTTP request unauthorized (${response.status}); reconnecting.`);
+      this.disconnect(this.socket, error);
+      throw error;
+    }
     if ([400, 404, 405, 406, 426].includes(response.status)) {
       throw new CompatibilityError(path, `HTTP ${response.status} for orchestration protocol ${ORCHESTRATION_PROTOCOL}`);
     }

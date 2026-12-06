@@ -1,16 +1,17 @@
 export const WINDOW_MINUTES = 5 * 60;
 export const WINDOW_MS = WINDOW_MINUTES * 60_000;
 export const WINDOW_SAMPLE_INTERVAL_MS = 3000;
+export const FULL_WINDOW_TOLERANCE_MS = 30_000;
 
 export function showsFullWindow(resetsAt: number, checkedAt: number): boolean {
-  return Math.abs(resetsAt - checkedAt - WINDOW_MS) <= 5000;
+  return Math.abs(resetsAt - checkedAt - WINDOW_MS) <= FULL_WINDOW_TOLERANCE_MS;
 }
 
 export type ActiveWindow = {
   kind: "active"; resetsAt: number; cycleId?: string;
-  account?: { key: string; checkedAt: number; usageObserved: boolean; probeFullWindow?: boolean };
+  account?: { key: string; checkedAt: number; usageObserved: boolean; probeFullWindow?: boolean; allowInitialActivation?: boolean };
 };
-export type ResetCandidate = { kind: "reset-candidate"; accountKey: string; checkedAt: number };
+export type ResetCandidate = { kind: "reset-candidate"; accountKey: string; checkedAt: number; allowInitialActivation?: boolean };
 export type ResetActivationResult = "submitted" | "already-attempted" | "countdown-already-active" | "quota-blocked";
 export type InactiveWindow = { kind: "inactive"; durationMs: number; cycleId: string; quotaAllowsActivation: boolean };
 type UnknownWindowReason =

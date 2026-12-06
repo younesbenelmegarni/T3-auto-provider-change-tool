@@ -115,7 +115,8 @@ async function doctor(config: LocalConfig) {
 }
 
 async function watch(config: LocalConfig) {
-  const windows = !dryRun && !once ? config.codexWindows : null;
+  const codexWindows = !dryRun && !once ? config.codexWindows : null;
+  const antigravityWindows = !dryRun && !once ? config.antigravityWindows : null;
 
   const unlock = await acquireLock(join(stateDir, dryRun ? 'dry-run.lock' : 'watch.lock'));
   const abort = new AbortController();
@@ -129,9 +130,9 @@ async function watch(config: LocalConfig) {
   try {
     const state = validateState(await readJson(statePath, newState()));
     if (includeExisting) state.startedAt = new Date(Date.now() - config.failureMaxAgeHours * 3_600_000).toISOString();
-    if (windows) {
+    if (codexWindows || antigravityWindows) {
       const { startCodexWindows } = await import('@/windows/service.ts');
-      stopCodexWindows = await startCodexWindows({ ...config, codexWindows: windows }, stateDir, log);
+      stopCodexWindows = await startCodexWindows({ ...config, codexWindows, antigravityWindows }, stateDir, log);
     }
     if (!dryRun) await writeJson(statePath, state);
     log({ event: 'started', dryRun, pollSeconds: config.pollSeconds, watchingSince: state.startedAt });

@@ -1,5 +1,11 @@
 import type { ProviderSnapshot as T3Provider } from '@/protocol.ts';
 import { createHash } from 'node:crypto';
+import {
+  antigravityAccountKey,
+  antigravityWeeklyWindowId,
+  antigravityWindowId,
+  type AntigravityWindowFamily,
+} from './antigravity-activation';
 import { ProviderFailure, WINDOW_MINUTES, showsFullWindow, type Provider, type ResetActivator, type WindowStatus } from './provider';
 
 export const WEEKLY_WINDOW_MINUTES = 7 * 24 * 60;
@@ -31,7 +37,7 @@ export function readCodexWindow(provider: T3Provider | undefined, now: number, m
   }
   const limits = provider.usageLimits;
   const checkedAt = Date.parse(limits?.checkedAt ?? '');
-  if (!limits || limits.unavailable || !Number.isFinite(checkedAt) || now - checkedAt > maxAgeMs || checkedAt > now) {
+  if (!limits || limits.unavailable || !Array.isArray(limits.windows) || !Number.isFinite(checkedAt) || now - checkedAt > maxAgeMs || checkedAt > now) {
     throw new ProviderFailure('unavailable');
   }
   const [window, duplicate] = limits.windows.filter(window => window.windowDurationMins === WINDOW_MINUTES);
@@ -55,15 +61,68 @@ export function readCodexWindow(provider: T3Provider | undefined, now: number, m
   return { kind: 'unknown', reason: 'inactive-state-unavailable' };
 }
 
+export function readAntigravityWindow(
+  provider: T3Provider | undefined,
+  family: AntigravityWindowFamily,
+  now: number,
+  maxAgeMs: number,
+  activationEnabled = false,
+): WindowStatus {
+  if (provider?.driver !== 'antigravity') return { kind: 'unknown', reason: 'provider-unavailable' };
+  if (!provider.enabled) return { kind: 'unknown', reason: 'provider-disabled' };
+  if (provider.auth?.status !== 'authenticated') {
+    throw new ProviderFailure(provider.auth?.status === 'unknown' ? 'unavailable' : 'authentication');
+  }
+  if (!provider.installed || provider.status !== 'ready' || provider.availability === 'unavailable') {
+    throw new ProviderFailure('unavailable');
+  }
+  const limits = provider.usageLimits;
+  const checkedAt = Date.parse(limits?.checkedAt ?? '');
+  if (!limits || limits.unavailable || !Array.isArray(limits.windows) || !Number.isFinite(checkedAt) || now - checkedAt > maxAgeMs || checkedAt > now) {
+    throw new ProviderFailure('unavailable');
+  }
+  const sessionId = antigravityWindowId(family);
+  const weeklyId = antigravityWeeklyWindowId(family);
+  const [window, duplicate] = limits.windows.filter(w => w.id === sessionId);
+  if (!window || duplicate) return { kind: 'unknown', reason: 'five-hour-window-unavailable' };
+  const resetsAt = Date.parse(window.resetsAt ?? '');
+  const accountKey = activationEnabled ? antigravityAccountKey(provider, family) : undefined;
+  const usageObserved = window.usedPercent > 0 && window.usedPercent <= 100;
+  const [weekly, duplicateWeekly] = limits.windows.filter(w => w.id === weeklyId);
+  const hasWeeklyQuota = Boolean(weekly && !duplicateWeekly && weekly.usedPercent >= 0 && weekly.usedPercent < 100);
+  if (resetsAt > now && accountKey && (usageObserved || window.usedPercent === 0)) {
+    const probeFullWindow = !usageObserved && hasWeeklyQuota && showsFullWindow(resetsAt, checkedAt);
+    return {
+      kind: 'active',
+      resetsAt,
+      account: { key: accountKey, checkedAt, usageObserved, probeFullWindow, allowInitialActivation: true },
+    };
+  }
+  if (resetsAt > now && usageObserved) return { kind: 'active', resetsAt };
+  if (accountKey && window.usedPercent === 0 && hasWeeklyQuota && (window.resetsAt == null || resetsAt <= now)) {
+    return { kind: 'reset-candidate', accountKey, checkedAt, allowInitialActivation: true };
+  }
+  return { kind: 'unknown', reason: 'inactive-state-unavailable' };
+}
+
+export type AntigravityResetActivator = (
+  id: string,
+  family: AntigravityWindowFamily,
+  provider: T3Provider | undefined,
+  ...args: Parameters<ResetActivator>
+) => ReturnType<ResetActivator>;
+
 export class T3WindowSource {
   private client?: CatalogClient;
   private inFlightRefresh?: Promise<T3Provider[]>;
+  private latestCatalog: T3Provider[] = [];
 
   constructor(
     private readonly createClient: () => CatalogClient,
     private readonly maxAgeMs: number,
     private readonly now = Date.now,
     private readonly activate?: (id: string, ...args: Parameters<ResetActivator>) => ReturnType<ResetActivator>,
+    private readonly activateAntigravity?: AntigravityResetActivator,
   ) {}
 
   provider(id: string): Provider {
@@ -79,6 +138,39 @@ export class T3WindowSource {
     };
   }
 
+  antigravityProvider(id: string, family: AntigravityWindowFamily): Provider {
+    const activate = this.activateAntigravity;
+    return {
+      id: `${id}:${family}`,
+      enabled: true,
+      readWindow: async () => {
+        const providers = await this.catalog();
+        return readAntigravityWindow(
+          providers.find(provider => provider.instanceId === id),
+          family,
+          this.now(),
+          this.maxAgeMs,
+          Boolean(activate),
+        );
+      },
+      activateAfterReset: activate
+        ? (accountKey, resetAt, claim) => activate(
+            id,
+            family,
+            this.latestCatalog.find(provider => provider.instanceId === id),
+            accountKey,
+            resetAt,
+            claim,
+          )
+        : undefined,
+    };
+  }
+
+  async enabledAntigravityIds(): Promise<string[]> {
+    const providers = this.latestCatalog.length > 0 ? this.latestCatalog : await this.catalog();
+    return providers.filter(p => p.driver === 'antigravity' && p.enabled).map(p => p.instanceId);
+  }
+
   private catalog(): Promise<T3Provider[]> {
     return this.inFlightRefresh ??= this.refreshCatalog().finally(() => {
       this.inFlightRefresh = undefined;
@@ -92,7 +184,9 @@ export class T3WindowSource {
       await this.client.connect();
     }
     await this.client.refreshProviders();
-    return (await this.client.getConfig()).providers;
+    const providers = (await this.client.getConfig()).providers;
+    this.latestCatalog = providers;
+    return providers;
   }
 
   async close(): Promise<void> {

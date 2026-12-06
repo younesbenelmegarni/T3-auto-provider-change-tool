@@ -35,7 +35,7 @@ export type ProviderSnapshot = {
     windows: UsageWindow[];
     unavailable?: unknown;
     credentialFingerprint?: string;
-  };
+  } | null;
 };
 
 export type ThreadSnapshot = {

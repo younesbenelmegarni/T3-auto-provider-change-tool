@@ -1,4 +1,4 @@
-import { ProviderFailure, WINDOW_MS, WINDOW_SAMPLE_INTERVAL_MS, type ActiveWindow, type InactiveWindow, type Provider, type ResetCandidate, type ResetActivationResult, type WindowStatus } from "./provider";
+import { ProviderFailure, WINDOW_MS, WINDOW_SAMPLE_INTERVAL_MS, showsFullWindow, type ActiveWindow, type InactiveWindow, type Provider, type ResetCandidate, type ResetActivationResult, type WindowStatus } from "./provider";
 import type { StateStore } from "./store";
 
 const CHECK_INTERVAL_MS = 60_000;
@@ -18,13 +18,19 @@ export class Scheduler {
     private readonly store: StateStore,
     private readonly log: SchedulerLog,
     private readonly now = Date.now,
+    private readonly discoverProviders?: () => Promise<Provider[]>,
   ) {
     this.providers = new Map(providers.map((provider) => [provider.id, provider]));
     if (this.providers.size !== providers.length) throw new Error("Duplicate provider ID");
   }
 
   hasProvider(id: string): boolean {
-    return this.providers.has(id);
+    if (this.providers.has(id)) return true;
+    const prefix = `${id}:`;
+    for (const key of this.providers.keys()) {
+      if (key.startsWith(prefix)) return true;
+    }
+    return false;
   }
 
   start(intervalMs = CHECK_INTERVAL_MS): void {
@@ -35,7 +41,18 @@ export class Scheduler {
 
   async check(id?: string): Promise<void> {
     if (this.stopped) return;
-    const providers = id === undefined ? this.providers.values() : [this.providers.get(id)];
+    if (this.discoverProviders) {
+      try {
+        for (const discovered of await this.discoverProviders()) {
+          if (!this.providers.has(discovered.id)) this.providers.set(discovered.id, discovered);
+        }
+      } catch {
+        // Discovery errors do not stop checks of already-known providers.
+      }
+    }
+    const providers = id === undefined
+      ? [...this.providers.values()]
+      : [...this.providers.values()].filter((p) => p.id === id || p.id.startsWith(`${id}:`));
     const checks: Promise<void>[] = [];
     for (const provider of providers) {
       if (provider?.enabled) checks.push(this.checkProvider(provider));
@@ -76,7 +93,10 @@ export class Scheduler {
           const account = status.account;
           if (account?.probeFullWindow) {
             await this.activateAfterReset(provider, {
-              kind: "reset-candidate", accountKey: account.key, checkedAt: account.checkedAt,
+              kind: "reset-candidate",
+              accountKey: account.key,
+              checkedAt: account.checkedAt,
+              allowInitialActivation: account.allowInitialActivation,
             });
             return;
           }
@@ -133,13 +153,14 @@ export class Scheduler {
 
   private async activateAfterReset(provider: Provider, candidate: ResetCandidate): Promise<void> {
     const { id } = provider;
-    const { accountKey, checkedAt } = candidate;
-    const resetAt = this.store.lastObservedReset(accountKey);
+    const { accountKey, checkedAt, allowInitialActivation = false } = candidate;
+    const observed = this.store.lastObservedReset(accountKey);
+    const resetAt = observed ?? (allowInitialActivation ? 0 : undefined);
     if (resetAt === undefined || resetAt > checkedAt || !provider.activateAfterReset) {
       this.recordOutcome(id, "inactive-state-unavailable");
       return;
     }
-    if (this.store.hasResetAttempt(accountKey, resetAt)) {
+    if (this.store.hasResetAttempt(accountKey, resetAt, checkedAt)) {
       this.recordOutcome(id, "awaiting-countdown");
       return;
     }
@@ -150,7 +171,7 @@ export class Scheduler {
     try {
       result = await provider.activateAfterReset(accountKey, resetAt, () => {
         if (this.stopped) return false;
-        claimed = this.store.claimReset(accountKey, resetAt, this.now());
+        claimed = this.store.claimReset(accountKey, resetAt, this.now(), checkedAt, allowInitialActivation);
         return claimed;
       });
     } catch (error) {
@@ -182,18 +203,25 @@ export class Scheduler {
       this.log(id, "countdown-verified");
     }
     if (status.account) {
-      const { key, checkedAt, usageObserved } = status.account;
+      const { key, checkedAt, usageObserved, probeFullWindow } = status.account;
+      let confirmedFixed = false;
       if (usageObserved) this.zeroUsageSamples.delete(key);
       else {
         // A zero-usage timer must hold still across fresh readings before it can verify a send.
         const previous = this.zeroUsageSamples.get(key);
-        if (!previous || previous.resetsAt !== status.resetsAt) {
+        const elapsed = previous ? checkedAt - previous.checkedAt : -1;
+        const delta = previous ? Math.abs(status.resetsAt - previous.resetsAt) : Infinity;
+        const maxJitter = elapsed >= WINDOW_SAMPLE_INTERVAL_MS
+          ? Math.min(2000, Math.floor(elapsed / 3))
+          : 1000;
+        if (!previous || elapsed < 0 || delta > maxJitter) {
           this.zeroUsageSamples.set(key, { resetsAt: status.resetsAt, checkedAt });
           return false;
         }
-        if (checkedAt - previous.checkedAt < WINDOW_SAMPLE_INTERVAL_MS) return false;
+        if (elapsed < WINDOW_SAMPLE_INTERVAL_MS) return false;
+        confirmedFixed = !probeFullWindow && !showsFullWindow(status.resetsAt, checkedAt);
       }
-      const countdown = this.store.observeActiveReset(key, status.resetsAt, checkedAt, usageObserved);
+      const countdown = this.store.observeActiveReset(key, status.resetsAt, checkedAt, usageObserved, confirmedFixed);
       if (countdown === "verified") this.log(id, "countdown-verified");
       if (countdown === "unconfirmed") return false;
     }
