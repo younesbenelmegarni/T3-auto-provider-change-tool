@@ -1,0 +1,46 @@
+README.md
+  h_f49e8c20353740 137-142,192,195-216
+bin/t3-failover.ts
+  h_f49e8c20353740 118-119,133,135
+src/compatibility.ts
+  h_f49e8c20353740 57-60
+src/policy.ts
+  h_f49e8c20353740 16-24,38,75,125-158,267
+src/protocol.ts
+  h_f49e8c20353740 38
+src/t3-client.ts
+  h_f49e8c20353740 133-137
+src/windows/antigravity-activation.ts
+  h_f49e8c20353740 1-284
+src/windows/codex-activation.ts
+  h_f49e8c20353740 144,148,160-163,165
+src/windows/provider.ts
+  h_f49e8c20353740 4,7,12,14
+src/windows/scheduler.ts
+  h_f49e8c20353740 1,21,28-33,44-55,96-99,156-158,163,174,206-207,212-217,221-222,224
+src/windows/service.ts
+  h_f49e8c20353740 6-14,21-25,28-42,47-48,50-61,63-80,82,87-88,90-114,116-121,123,125
+src/windows/store.ts
+  h_f49e8c20353740 2,7-9,93-103,106-131,139-145,157-158,165,167,183-191
+src/windows/t3-provider.ts
+  h_f49e8c20353740 3-8,40,64-114,118,125,141-173,187-189
+test/compatibility.test.ts
+  h_f49e8c20353740 249-287
+test/windows/antigravity-activation.test.ts
+  h_f49e8c20353740 1-277
+test/windows/fake-antigravity.ts
+  h_f49e8c20353740 1-87
+test/windows/reset-activation.test.ts
+  h_f49e8c20353740 206-368
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cefb2d6f83cca5ce3dfaf6a1d6dce0804b691a61",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
