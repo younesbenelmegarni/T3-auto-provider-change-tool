@@ -1,0 +1,23 @@
+test/service-install.test.ts
+  s_66170c25fe4c6f::t_f08ed9a8c5ba3f 17,58,63
+bin/t3-failover.ts
+  s_66170c25fe4c6f::t_f08ed9a8c5ba3f 203
+src/launch-agent.ts
+  s_66170c25fe4c6f::t_f08ed9a8c5ba3f 4-7,9,19,30-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ced07ba6cc44502607b98cfb390708861811549",
+  "prompts": {},
+  "sessions": {
+    "s_66170c25fe4c6f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2886f-b57c-7f10-901a-a4d13f9b2652",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
