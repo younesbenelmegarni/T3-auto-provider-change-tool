@@ -1,0 +1,19 @@
+test/recovery.test.ts
+  s_66170c25fe4c6f::t_8415ff1bceb493 488-502
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fbd992c8ca6261cdd2f3413e88421a8861d4efa1",
+  "prompts": {},
+  "sessions": {
+    "s_66170c25fe4c6f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2886f-b57c-7f10-901a-a4d13f9b2652",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
