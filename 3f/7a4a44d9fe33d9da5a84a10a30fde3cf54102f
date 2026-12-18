@@ -1,0 +1,19 @@
+test/service-install.test.ts
+  s_66170c25fe4c6f::t_507dcf50d0e987 44-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f7a4a44d9fe33d9da5a84a10a30fde3cf54102f",
+  "prompts": {},
+  "sessions": {
+    "s_66170c25fe4c6f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2886f-b57c-7f10-901a-a4d13f9b2652",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
