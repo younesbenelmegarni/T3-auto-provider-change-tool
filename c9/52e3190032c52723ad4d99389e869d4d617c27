@@ -1,0 +1,22 @@
+bin/t3-failover.ts
+  s_66170c25fe4c6f::t_66fc610a0d9c86 5,13,225-226
+src/launch-agent.ts
+  s_66170c25fe4c6f::t_66fc610a0d9c86 6-21,31
+  s_66170c25fe4c6f::t_cabbec4994f7a6 1-5,22-30,32-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c952e3190032c52723ad4d99389e869d4d617c27",
+  "prompts": {},
+  "sessions": {
+    "s_66170c25fe4c6f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2886f-b57c-7f10-901a-a4d13f9b2652",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
