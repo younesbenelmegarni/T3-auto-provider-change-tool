@@ -1,0 +1,29 @@
+src/windows/t3-provider.ts
+  s_d64318e4751047::t_dce98e555f83d5 170-172
+test/windows/reset-activation.test.ts
+  s_bb0c641c1fcbb8::t_e6155ba4d96b86 7,48,148-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f15007ac1d235e4fae818b189887baa9f672a731",
+  "prompts": {},
+  "sessions": {
+    "s_bb0c641c1fcbb8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29063-2e7d-7c23-980b-907c23ba2162",
+        "model": "unknown"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    },
+    "s_d64318e4751047": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29057-9348-7482-b2ae-9a19ec171550",
+        "model": "unknown"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
