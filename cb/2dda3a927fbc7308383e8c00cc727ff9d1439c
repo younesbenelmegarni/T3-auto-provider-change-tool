@@ -1,0 +1,19 @@
+scripts/replay-incident.ts
+  s_4dd1223725dd56::t_f786fed8ab3488 11,15-19,24,27-36,51-53,68,77-80,82-88,90-97,100,102-104,107-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb2dda3a927fbc7308383e8c00cc727ff9d1439c",
+  "prompts": {},
+  "sessions": {
+    "s_4dd1223725dd56": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2905e-146b-7930-91d8-3a38aeabf28d",
+        "model": "unknown"
+      },
+      "human_author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
