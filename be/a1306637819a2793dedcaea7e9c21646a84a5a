@@ -1,0 +1,24 @@
+bin/t3-failover.ts
+  h_f49e8c20353740 260-264,270
+bun.lock
+  h_f49e8c20353740 11,17,61
+bunfig.toml
+  h_f49e8c20353740 1-6
+package.json
+  h_f49e8c20353740 8,14-26,30,34,40
+src/t3-client.ts
+  h_f49e8c20353740 4,240-242,244
+src/writer-guard.ts
+  h_f49e8c20353740 3,10-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bea1306637819a2793dedcaea7e9c21646a84a5a",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
