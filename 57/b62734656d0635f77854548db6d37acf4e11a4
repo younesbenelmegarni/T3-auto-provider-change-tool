@@ -1,0 +1,16 @@
+.github/workflows/verify.yml
+  h_f49e8c20353740 1-60
+.gitignore
+  h_f49e8c20353740 10-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57b62734656d0635f77854548db6d37acf4e11a4",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
