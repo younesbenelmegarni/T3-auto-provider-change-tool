@@ -1,0 +1,18 @@
+README.md
+  h_f49e8c20353740 117,123-144,240-246
+docs/release-checklist-and-notes.md
+  h_f49e8c20353740 1-92
+docs/upstream-concurrency-spec.md
+  h_f49e8c20353740 1-301
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae4e70c355bd41260675322651afaf663e988c0e",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
