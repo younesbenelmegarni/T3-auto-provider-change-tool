@@ -1,0 +1,42 @@
+.agents/skills/verify-t3-failover/SKILL.md
+  h_f49e8c20353740 1-93
+formal/Recovery.cfg
+  h_f49e8c20353740 1-8
+formal/Recovery.tla
+  h_f49e8c20353740 1-320
+formal/Recovery.view.mjs
+  h_f49e8c20353740 1-65
+formal/WindowActivation.cfg
+  h_f49e8c20353740 1-9
+formal/WindowActivation.tla
+  h_f49e8c20353740 1-250
+formal/WindowActivation.view.mjs
+  h_f49e8c20353740 1-55
+formal/expected-counterexamples.json
+  h_f49e8c20353740 1-56
+formal/launch-agent.tla.ts
+  h_f49e8c20353740 1-147
+formal/watcher-recovery.tla.ts
+  h_f49e8c20353740 1-280
+formal/watcher-strict-mode.tla.ts
+  h_f49e8c20353740 1-170
+formal/windows-jitter-compose.tla.ts
+  h_f49e8c20353740 1-197
+formal/windows-lifecycle.tla.ts
+  h_f49e8c20353740 1-248
+formal/zero-usage-jitter.tla.ts
+  h_f49e8c20353740 1-61
+scripts/verify-formal.ts
+  h_f49e8c20353740 1-482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cb6b3eda66abca2255554686549170cf30c94f9f",
+  "prompts": {},
+  "humans": {
+    "h_f49e8c20353740": {
+      "author": "younesbenelmegarni <younes.benelmegarnii@gmail.com>"
+    }
+  }
+}
